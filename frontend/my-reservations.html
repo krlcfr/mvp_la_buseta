@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mis Reservas - La Buseta</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header>
+    <h1><a href="/">🚌 La Buseta</a></h1>
+    <nav id="nav-links"></nav>
+  </header>
+  <div class="container">
+    <h2>📅 Mis Reservas</h2>
+    <div id="alerts"></div>
+    <div id="reservasContainer" class="mt-2">
+      <p class="text-center" style="color:#888;">Cargando reservas...</p>
+    </div>
+    <div class="form-card hidden" id="editForm">
+      <h2>Modificar Reserva</h2>
+      <form id="modifyForm">
+        <input type="hidden" id="editId">
+        <div class="form-group">
+          <label>Fecha</label>
+          <input type="date" id="editFecha" required>
+        </div>
+        <div class="form-group">
+          <label>Hora</label>
+          <select id="editHora" required></select>
+        </div>
+        <div class="form-group">
+          <label>Personas</label>
+          <input type="number" id="editPersonas" min="1" max="12" required>
+        </div>
+        <button type="submit" class="btn">Guardar Cambios</button>
+        <button type="button" class="btn btn-secondary" onclick="cerrarEdicion()">Cancelar</button>
+      </form>
+    </div>
+  </div>
+  <script src="/shared.js"></script>
+  <script>
+    redirectIfNotLogged();
+
+    for (let h = 12; h <= 21; h++) {
+      const opt = document.createElement('option');
+      opt.value = `${String(h).padStart(2, '0')}:00`;
+      opt.textContent = `${h}:00`;
+      document.getElementById('editHora').appendChild(opt);
+    }
+
+    async function cargarReservas() {
+      try {
+        const reservas = await apiFetch('/reservas/mis-reservas');
+        const container = document.getElementById('reservasContainer');
+        if (reservas.length === 0) {
+          container.innerHTML = '<div class="empty-state"><p>No tienes reservas aún.</p><a href="/reserve.html" class="btn mt-2">Reservar ahora</a></div>';
+          return;
+        }
+        let html = '<table><thead><tr><th>#</th><th>Fecha</th><th>Hora</th><th>Personas</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>';
+        reservas.forEach(r => {
+          const estadoClass = `status-badge status-${r.estado}`;
+          html += `<tr>
+            <td>${r.numero_reserva}</td>
+            <td>${r.fecha}</td>
+            <td>${r.hora}</td>
+            <td>${r.personas}</td>
+            <td><span class="${estadoClass}">${r.estado}</span></td>
+            <td>
+              ${r.estado !== 'cancelada' ? `<button class="btn btn-sm btn-outline" onclick="editarReserva(${r.id}, '${r.fecha}', '${r.hora}', ${r.personas})">Modificar</button> <button class="btn btn-sm btn-danger" onclick="cancelarReserva(${r.id})">Cancelar</button>` : '-'}
+            </td>
+          </tr>`;
+        });
+        html += '</tbody></table>';
+        container.innerHTML = html;
+      } catch (err) {
+        document.getElementById('reservasContainer').innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      }
+    }
+
+    window.editarReserva = (id, fecha, hora, personas) => {
+      document.getElementById('editId').value = id;
+      document.getElementById('editFecha').value = fecha;
+      document.getElementById('editHora').value = hora;
+      document.getElementById('editPersonas').value = personas;
+      document.getElementById('editForm').classList.remove('hidden');
+      document.getElementById('editForm').scrollIntoView({ behavior: 'smooth' });
+    };
+
+    window.cerrarEdicion = () => {
+      document.getElementById('editForm').classList.add('hidden');
+    };
+
+    document.getElementById('modifyForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('editId').value;
+      const fecha = document.getElementById('editFecha').value;
+      const hora = document.getElementById('editHora').value;
+      const personas = parseInt(document.getElementById('editPersonas').value);
+      try {
+        const data = await apiFetch(`/reservas/${id}`, {
+          method: 'PUT',
+          body: JSON.stringify({ fecha, hora, personas }),
+        });
+        showAlert('✅ ' + data.mensaje, 'success');
+        cerrarEdicion();
+        cargarReservas();
+      } catch (err) {
+        showAlert(err.message);
+      }
+    });
+
+    window.cancelarReserva = async (id) => {
+      if (!confirm('¿Cancelar esta reserva?')) return;
+      try {
+        const data = await apiFetch(`/reservas/${id}`, { method: 'DELETE' });
+        showAlert('✅ ' + data.mensaje, 'success');
+        cargarReservas();
+      } catch (err) {
+        showAlert(err.message);
+      }
+    };
+
+    cargarReservas();
+  </script>
+</body>
+</html>

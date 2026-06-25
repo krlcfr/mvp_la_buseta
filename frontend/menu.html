@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Menú - La Buseta</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header>
+    <h1><a href="/">🚌 La Buseta</a></h1>
+    <nav id="nav-links"></nav>
+  </header>
+  <div class="container">
+    <h2>📋 Menú</h2>
+    <div id="alerts"></div>
+    <div id="menuContainer" class="mt-2">
+      <p class="text-center" style="color:#888;">Cargando menú...</p>
+    </div>
+  </div>
+  <script src="/shared.js"></script>
+  <script>
+    async function cargarMenu() {
+      try {
+        const menu = await apiFetch('/menu', { headers: {} });
+        const container = document.getElementById('menuContainer');
+        container.innerHTML = '';
+        menu.forEach(cat => {
+          const section = document.createElement('div');
+          section.className = 'menu-section';
+          section.innerHTML = `<h3>${cat.nombre}</h3>`;
+          const grid = document.createElement('div');
+          grid.className = 'menu-grid';
+          cat.items.forEach(item => {
+            const div = document.createElement('div');
+            div.className = `menu-item${!item.disponible ? ' disabled' : ''}`;
+            div.innerHTML = `
+              <div class="menu-item-info">
+                <h4>${item.nombre}</h4>
+                ${item.descripcion ? `<p>${item.descripcion}</p>` : ''}
+              </div>
+              <div class="menu-item-price">$${item.precio.toFixed(2)}</div>
+            `;
+            grid.appendChild(div);
+          });
+          section.appendChild(grid);
+          container.appendChild(section);
+        });
+      } catch (err) {
+        document.getElementById('menuContainer').innerHTML = '<div class="alert alert-error">Error al cargar el menú</div>';
+      }
+    }
+    cargarMenu();
+  </script>
+</body>
+</html>

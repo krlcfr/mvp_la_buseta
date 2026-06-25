@@ -1,0 +1,5 @@
+node_modules/
+backend/labuseta.db
+backend/package-lock.json
+.DS_Store
+Thumbs.db

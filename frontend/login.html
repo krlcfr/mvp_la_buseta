@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Iniciar Sesión - La Buseta</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header>
+    <h1><a href="/">🚌 La Buseta</a></h1>
+    <nav id="nav-links"></nav>
+  </header>
+  <div class="container">
+    <div class="form-card">
+      <h2>Iniciar Sesión</h2>
+      <div id="alerts"></div>
+      <form id="loginForm">
+        <div class="form-group">
+          <label>Correo electrónico</label>
+          <input type="email" id="email" required placeholder="correo@ejemplo.com">
+        </div>
+        <div class="form-group">
+          <label>Contraseña</label>
+          <input type="password" id="password" required placeholder="••••••••">
+        </div>
+        <button type="submit" class="btn">Iniciar Sesión</button>
+      </form>
+      <p class="text-center mt-2">
+        ¿No tienes cuenta? <a href="/register.html" style="color:#c0392b;">Regístrate</a>
+      </p>
+      <p class="text-center" style="margin-top:0.5rem;font-size:0.85rem;color:#888;">
+        Admin: cesar@labuseta.com / admin123
+      </p>
+    </div>
+  </div>
+  <script src="/shared.js"></script>
+  <script>
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      try {
+        const data = await apiFetch('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email, password }),
+        });
+        setAuth(data.token, data.usuario);
+        window.location.href = '/';
+      } catch (err) {
+        showAlert(err.message);
+      }
+    });
+  </script>
+</body>
+</html>

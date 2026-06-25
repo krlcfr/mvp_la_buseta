@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel Admin - La Buseta</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header>
+    <h1><a href="/">🚌 La Buseta</a></h1>
+    <nav id="nav-links"></nav>
+  </header>
+  <div class="container">
+    <h2>⚙️ Panel de Administración</h2>
+    <div id="alerts"></div>
+
+    <div class="stats-grid" id="statsContainer"></div>
+
+    <h3>📋 Reservas del Día</h3>
+    <div id="reservasContainer" class="mt-2 mb-1">
+      <p class="text-center" style="color:#888;">Cargando reservas...</p>
+    </div>
+
+    <h3 class="mt-2">🛵 Pedidos Pendientes</h3>
+    <div id="pedidosContainer" class="mt-2">
+      <p class="text-center" style="color:#888;">Cargando pedidos...</p>
+    </div>
+  </div>
+  <script src="/shared.js"></script>
+  <script>
+    redirectIfNotAdmin();
+
+    async function cargarStats() {
+      try {
+        const stats = await apiFetch('/admin/reservas/hoy');
+        document.getElementById('statsContainer').innerHTML = `
+          <div class="stat-card"><div class="number">${stats.total}</div><div class="label">Reservas Hoy</div></div>
+          <div class="stat-card"><div class="number">${stats.pendientes}</div><div class="label">Pendientes</div></div>
+          <div class="stat-card"><div class="number">${stats.confirmadas}</div><div class="label">Confirmadas</div></div>
+          <div class="stat-card"><div class="number">${stats.personas_totales}</div><div class="label">Personas</div></div>
+          <div class="stat-card"><div class="number">${stats.capacidad_disponible}</div><div class="label">Cupo Disponible</div></div>
+        `;
+      } catch {}
+    }
+
+    async function cargarReservas() {
+      try {
+        const reservas = await apiFetch('/admin/reservas');
+        const container = document.getElementById('reservasContainer');
+        if (reservas.length === 0) {
+          container.innerHTML = '<div class="empty-state">No hay reservas para hoy.</div>';
+          return;
+        }
+        let html = '<table><thead><tr><th>#</th><th>Cliente</th><th>Hora</th><th>Personas</th><th>Estado</th><th>Acción</th></tr></thead><tbody>';
+        reservas.forEach(r => {
+          const estadoClass = `status-badge status-${r.estado}`;
+          html += `<tr>
+            <td>${r.numero_reserva}</td>
+            <td>${r.cliente_nombre}<br><small>${r.cliente_email}</small></td>
+            <td>${r.hora}</td>
+            <td>${r.personas}</td>
+            <td><span class="${estadoClass}">${r.estado}</span></td>
+            <td>
+              <select onchange="cambiarEstadoReserva(${r.id}, this.value)" style="padding:0.3rem;border-radius:4px;">
+                <option value="pendiente" ${r.estado === 'pendiente' ? 'selected' : ''}>Pendiente</option>
+                <option value="confirmada" ${r.estado === 'confirmada' ? 'selected' : ''}>Confirmada</option>
+                <option value="en_curso" ${r.estado === 'en_curso' ? 'selected' : ''}>En curso</option>
+                <option value="no_show" ${r.estado === 'no_show' ? 'selected' : ''}>No show</option>
+              </select>
+            </td>
+          </tr>`;
+        });
+        html += '</tbody></table>';
+        container.innerHTML = html;
+      } catch (err) {
+        document.getElementById('reservasContainer').innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      }
+    }
+
+    window.cambiarEstadoReserva = async (id, estado) => {
+      try {
+        await apiFetch(`/admin/reservas/${id}/estado`, {
+          method: 'PUT',
+          body: JSON.stringify({ estado }),
+        });
+        showAlert('✅ Estado actualizado', 'success');
+        cargarReservas();
+        cargarStats();
+      } catch (err) {
+        showAlert(err.message);
+      }
+    };
+
+    async function cargarPedidos() {
+      try {
+        const pedidos = await apiFetch('/admin/pedidos');
+        const container = document.getElementById('pedidosContainer');
+        if (pedidos.length === 0) {
+          container.innerHTML = '<div class="empty-state">No hay pedidos pendientes.</div>';
+          return;
+        }
+        let html = '<table><thead><tr><th>N° Pedido</th><th>Cliente</th><th>Tipo</th><th>Total</th><th>Estado</th><th>Acción</th></tr></thead><tbody>';
+        pedidos.forEach(p => {
+          html += `<tr>
+            <td>${p.numero_pedido}</td>
+            <td>${p.cliente_nombre}</td>
+            <td>${p.tipo === 'mesa' ? 'Mesa' : 'Domicilio'}</td>
+            <td>$${p.subtotal.toFixed(2)}</td>
+            <td>${p.estado}</td>
+            <td>
+              <select onchange="cambiarEstadoPedido(${p.id}, this.value)" style="padding:0.3rem;border-radius:4px;">
+                <option value="Recibido" ${p.estado === 'Recibido' ? 'selected' : ''}>Recibido</option>
+                <option value="Preparando" ${p.estado === 'Preparando' ? 'selected' : ''}>Preparando</option>
+                <option value="Listo" ${p.estado === 'Listo' ? 'selected' : ''}>Listo</option>
+                <option value="Entregado" ${p.estado === 'Entregado' ? 'selected' : ''}>Entregado</option>
+              </select>
+            </td>
+          </tr>`;
+        });
+        html += '</tbody></table>';
+        container.innerHTML = html;
+      } catch (err) {
+        document.getElementById('pedidosContainer').innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      }
+    }
+
+    window.cambiarEstadoPedido = async (id, estado) => {
+      try {
+        await apiFetch(`/admin/pedidos/${id}/estado`, {
+          method: 'PUT',
+          body: JSON.stringify({ estado }),
+        });
+        showAlert('✅ Estado de pedido actualizado', 'success');
+        cargarPedidos();
+      } catch (err) {
+        showAlert(err.message);
+      }
+    };
+
+    cargarStats();
+    cargarReservas();
+    cargarPedidos();
+  </script>
+</body>
+</html>
